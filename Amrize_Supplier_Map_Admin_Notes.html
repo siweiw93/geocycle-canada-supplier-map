@@ -27,6 +27,13 @@ header{min-height:76px}.metrics{gap:8px}.metric small{white-space:nowrap}.contro
 @media(max-width:760px){.map-directory-control{right:8px;top:48px;max-width:72%;gap:4px}.map-directory-control button{font-size:10px;padding:6px 8px}.company-gallery{position:absolute;left:8px;right:8px;top:82px;width:auto;max-height:calc(100% - 100px);padding:12px}.gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gallery-logo{height:42px}.gallery-card{padding:8px}}
 </style><style>
 .nav #viewBtn{display:inline-flex;align-items:center;gap:6px}.nav #viewBtn::before{content:"⌂";font-size:17px;line-height:1}.detail-nav{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:1px 34px 12px 0}.detail-nav button{padding:3px 0;font-size:12px;color:#174f86;font-weight:650;background:none;border:none}.detail-nav button:hover{text-decoration:underline}.note-entry{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid #e1e7ed;margin:8px 0 0}.note-entry span{font-size:12px;color:#607086}.note-entry .secondary{font-size:12px;padding:7px 10px}.notes-dialog{width:min(660px,calc(100vw - 30px));max-height:calc(100dvh - 30px);border:1px solid #d7e0ea;border-radius:12px;padding:0;color:#14243a;box-shadow:0 20px 70px #09254b55;background:white;overflow:auto}.notes-dialog::backdrop{background:#09254b66}.notes-top{position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid #d7e0ea;padding:19px 22px;display:flex;gap:12px;align-items:flex-start;justify-content:space-between}.notes-top h2{margin:0;font-size:21px}.notes-top .muted{margin-top:4px}.notes-main{padding:20px 22px}.notes-main h3{font-size:15px;margin:0 0 6px}.note-section+.note-section{margin-top:20px;padding-top:18px;border-top:1px solid #e1e7ed}.note-section p{margin:6px 0;line-height:1.55}.note-source-list{margin:7px 0 0;padding-left:19px;font-size:12px;overflow-wrap:anywhere}.note-source-list li+li{margin-top:6px}.note-basis{font-size:11px;color:#607086}.note-suggested{background:#f5f8fb;border:1px solid #e1e7ed;border-radius:7px;padding:12px 14px}.notes-main textarea{display:block;width:100%;min-height:142px;resize:vertical;border:1px solid #bdcad6;border-radius:7px;padding:12px;font:14px/1.5 Inter,system-ui,sans-serif;color:#14243a;background:#fff}.notes-main textarea:focus{outline:2px solid #62b5e5;outline-offset:1px}.notes-actions{display:flex;flex-wrap:wrap;gap:9px;justify-content:flex-end;align-items:center;margin-top:12px}.notes-actions .linkbtn{margin-right:auto}.note-meta{font-size:12px;color:#607086;margin:8px 0}.note-msg{color:#174f86;font-size:12px;margin-top:8px}.admin-role-notice{font-size:12px;color:#607086;margin:8px 0 12px}.admin-actions{display:flex;flex-wrap:wrap;gap:3px}.note-count-text{font-size:11px;color:#607086;display:block}.notes-dialog[hidden]{display:none!important}.notes-top .close{flex-shrink:0}.notes-top .notes-kicker{font-size:11px;letter-spacing:.08em;font-weight:700;color:#607086;text-transform:uppercase;margin-bottom:4px}.notes-main .demo-warning{font-size:11px;color:#607086;margin-top:14px;line-height:1.45}@media(max-width:600px){.notes-top,.notes-main{padding:15px}.notes-top h2{font-size:18px}.notes-actions button{font-size:12px}.detail-nav{gap:8px}.nav #viewBtn{font-size:12px}}
+</style><style>
+/* Company markers are interactive buttons, not decorative images. */
+#leafmap .leaflet-marker-icon.leaflet-brand-pin{pointer-events:auto!important;cursor:pointer!important;touch-action:manipulation}
+#leafmap .leaflet-brand-pin .companylogo,#leafmap .leaflet-brand-pin .brandfallback,#leafmap .leaflet-brand-pin>span,.native-pins .brandpin .companylogo,.native-pins .brandpin .brandfallback{pointer-events:none!important}
+#leafmap .leaflet-brand-pin:hover,#leafmap .leaflet-brand-pin:focus-visible,.native-pins button.brandpin:hover,.native-pins button.brandpin:focus-visible{outline:3px solid #62b5e5;outline-offset:2px;opacity:1}
+#leafmap .leaflet-brand-pin.active-company-marker,.native-pins button.brandpin.active-company-marker{outline:3px solid #174f86;outline-offset:2px;opacity:1}
+.detail .site.is-active{box-shadow:inset 3px 0 0 #174f86;background:#eef5fa}
 </style></head><body>
 <header><div class="mark" aria-hidden="true">A</div><div><h1>Amrize Supplier Map</h1><small>Canadian seed suppliers</small></div><div class="metrics"><div class="metric"><b id="total">103</b><small>Companies</small></div><div class="metric"><b id="locationTotal">168</b><small>Location records</small></div><div class="metric"><b id="matchedTotal">—</b><small>Multi-site companies</small></div></div><div class="nav"><button id="viewBtn" class="active" title="Return to the map home and reset filters">Home / Map</button><button id="manageBtn" hidden>Manage Companies</button><select id="role" class="role" aria-label="Demo role"><option>Admin (demo)</option><option selected>Viewer (demo)</option></select></div></header>
 
@@ -98,8 +105,8 @@ function refreshNoteMeta(id){const n=readNote(id);$('noteMeta').textContent=n?.u
 function openNotes(id){if(!isAdmin())return;const c=companies.find(x=>x.id===Number(id));if(!c)return;noteCompanyId=c.id;noteReturnFocus=document.activeElement;const r=getResearch(c);$('notesTitle').textContent=c.name;$('notesSubtitle').textContent=c.types.join(' · ');$('researchProfile').textContent=r.profile;$('researchBasis').textContent=r.basis;$('researchSources').replaceChildren();for(const src of r.sources.filter(url)){const li=document.createElement('li'),a=document.createElement('a');a.href=src;a.target='_blank';a.rel='noopener noreferrer';a.textContent=src;li.append(a);$('researchSources').append(li)}$('researchNext').textContent=r.next;noteInitial=readNote(c.id)?.text||'';$('companyNoteText').value=noteInitial;$('noteMsg').textContent='';refreshNoteMeta(c.id);$('notesDialog').showModal();$('notesClose').focus()}
 function closeNotes(force=false){if(!$('notesDialog').open)return;if(!force&&$('companyNoteText').value!==noteInitial&&!window.confirm('Discard unsaved note changes?'))return;$('notesDialog').close();$('companyNoteText').value='';$('researchProfile').textContent='';$('researchBasis').textContent='';$('researchSources').replaceChildren();$('researchNext').textContent='';$('notesTitle').textContent='';$('notesSubtitle').textContent='';$('noteMeta').textContent='';$('noteMsg').textContent='';noteInitial='';noteCompanyId=null;const f=noteReturnFocus;noteReturnFocus=null;if(f&&f.isConnected)f.focus()}
 function saveNote(clear=false){if(!isAdmin()||noteCompanyId===null)return;const id=String(noteCompanyId),text=clear?'':$('companyNoteText').value.trim();const next={...localNotes};if(text)next[id]={text,updated:new Date().toISOString()};else delete next[id];try{localStorage.setItem(NOTES_KEY,JSON.stringify(next));localNotes=next;noteInitial=text;$('companyNoteText').value=text;refreshNoteMeta(id);$('noteMsg').textContent=text?'Note saved in this browser.':'Saved note cleared.';if(!$('adminPage').hidden)renderAdmin();else if(selected){const c=companies.find(x=>x.id===selected);if(c)showDetail(c)}}catch(e){$('noteMsg').textContent='The browser did not allow local storage. Your note is not saved.'}}
-function goHome(){closeNotes(true);galleryReturn=null;closeGallery();selected=null;for(const id of ['search','province','crop','verification'])$(id).value='';$('editor').hidden=true;$('categoryPanel').hidden=true;page(false);$('list').scrollTop=0;setTimeout(()=>{if(map){map.invalidateSize({pan:false});fitAll()}},140)}
-function backToMap(){selected=null;galleryReturn=null;renderMap();fitAll()}
+function goHome(){markerSelectionMode=false;activeMarkerRecord=null;closeNotes(true);galleryReturn=null;closeGallery();selected=null;for(const id of ['search','province','crop','verification'])$(id).value='';$('editor').hidden=true;$('categoryPanel').hidden=true;page(false);$('list').scrollTop=0;setTimeout(()=>{if(map){map.invalidateSize({pan:false});fitAll()}},140)}
+function backToMap(){markerSelectionMode=false;activeMarkerRecord=null;selected=null;galleryReturn=null;if(map&&!map.native&&map.closePopup)map.closePopup();renderMap();fitAll()}
 function backToGallery(){const origin=galleryReturn;selected=null;galleryReturn=null;renderMap();fitAll();if(origin){openGallery(origin.mode);$('gallerySearch').value=origin.query;renderGallery()}}
 
 let galleryMode=null;
@@ -118,6 +125,7 @@ function renderGallery(){
  $('galleryGrid').querySelectorAll('[data-gallery-company]').forEach(b=>b.onclick=()=>selectCompany(Number(b.dataset.galleryCompany)));
 }
 function renderMap(){
+ if(!selected){markerSelectionMode=false;activeMarkerRecord=null;}
  refreshTypes();const q=$('search').value.trim().toLowerCase(),t=$('crop').value;
  current=companies.filter(c=>c.visible&&(!t||matchesCrop(c,t))&&((!$('province').value&&!$('verification').value)||sitesOf(c).length)&&(!q||[c.name,c.parent,c.business,c.phone,...c.types,...sitesOf(c).map(l=>[l.name,l.address,l.city,l.province,provinces[l.province],l.postalCode,l.recordId].join(' '))].join(' ').toLowerCase().includes(q)));
  if(selected&&!current.some(c=>c.id===selected))selected=null;
@@ -133,16 +141,21 @@ let baseLayer=null, tileFailureCount=0, tileReady=false, mapLoading=false;
 const mapStart=[56.4,-98.5], defaultZoom=4;
 
 const markerByRecord=new Map();
+let markerSelectionMode=false;
+let activeMarkerRecord=null;
 const markerKey=(c,l)=>l.recordId||c.id+':'+c.sites.indexOf(l);
 function markerPopup(c,l){return `<strong>${esc(c.name)}</strong><div>${esc(l.name)}</div><div>${esc(l.address)}</div>${precisePin(l)?'':'<div>Approximate location</div>'}<a href="${esc(addressSearch(c,l))}" target="_blank" rel="noopener">Google Maps ↗</a>`}
 function drawPins(){
  if(map&&map.native){map.paintPins();return}if(!map||!markers)return;markers.clearLayers();markerByRecord.clear();
- const points=current.filter(c=>!selected||c.id===selected).flatMap(c=>mapSites(c).filter(pinAllowed).map(l=>({c,l})));
+ const points=current.filter(c=>markerSelectionMode||!selected||c.id===selected).flatMap(c=>(markerSelectionMode?sitesOf(c):mapSites(c)).filter(pinAllowed).map(l=>({c,l})));
  for(const {c,l} of points){
    const color=(palette[markerCategory(c)]||palette.seed)[0];
    const icon=L.divIcon({className:'leaflet-brand-pin '+(precisePin(l)?'supported':'reference'),html:`<span style="position:absolute;inset:0;border:2.5px ${precisePin(l)?'solid':'dashed'} ${color};border-radius:50%;display:grid;place-items:center">${brandHTML(c)}</span>`,iconSize:[42,42],iconAnchor:[21,21],popupAnchor:[0,-17]});
-   const m=L.marker([l.lat,l.lon],{icon,title:c.name+' — '+l.name+(precisePin(l)?'':' (approximate)' )}).bindPopup(markerPopup(c,l));
-   markerByRecord.set(markerKey(c,l),m);m.on('click',()=>selectLocation(c,l));markers.addLayer(m);
+   const m=L.marker([l.lat,l.lon],{icon,interactive:true,keyboard:true,bubblingMouseEvents:false,title:'View '+c.name+' — '+l.name,alt:'View '+c.name+' details'});
+   markerByRecord.set(markerKey(c,l),m);
+   m.on('click',e=>{if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);openMapCompany(c,l)});
+   m.on('add',()=>{const el=m.getElement();if(el){el.setAttribute('role','button');el.setAttribute('aria-label','View '+c.name+' — '+l.name);el.classList.toggle('active-company-marker',activeMarkerRecord===markerKey(c,l));}});
+   markers.addLayer(m);
  }
 }
 function drawerWidth(){const d=$('detail');return !d.hidden&&innerWidth>760?Math.min(d.offsetWidth+24,$('leafmap').clientWidth*.48):0}
@@ -150,7 +163,7 @@ function focusPoint(l,z){const w=drawerWidth();if(map.native){map.setView([l.lat
 function fitPoints(pts,company=false){if(!map||!pts.length)return;const w=company?drawerWidth():0;if(pts.length===1){focusPoint(pts[0],precisePin(pts[0])?16:8);return}map.fitBounds(pts.map(l=>[l.lat,l.lon]),{padding:[48,48],paddingTopLeft:[48,48],paddingBottomRight:[48+w,48],drawerWidth:w,maxZoom:company?11:7})}
 function fitAll(){if(!map)return;const pts=current.flatMap(c=>mapSites(c).filter(pinAllowed));if(pts.length)fitPoints(pts);else map.setView(mapStart,defaultZoom)}
 function focusCompany(c){if(!map)return;const pts=c.sites.filter(pinAllowed);if(!pts.length)return;fitPoints(pts,true);if(!map.native&&pts.length===1)showMarkerPopup(c,pts[0])}
-function showMarkerPopup(c,l){if(!map||map.native)return;const m=markerByRecord.get(markerKey(c,l));if(!m)return;if(markers.zoomToShowLayer)markers.zoomToShowLayer(m,()=>m.openPopup());else m.openPopup()}
+function showMarkerPopup(c,l){if(!map||map.native)return;const m=markerByRecord.get(markerKey(c,l));if(!m)return;const display=()=>{if(selected!==c.id)return;L.popup({autoPan:false,closeButton:true,offset:[0,-18]}).setLatLng(m.getLatLng()).setContent(markerPopup(c,l)).openOn(map)};if(markers.zoomToShowLayer)markers.zoomToShowLayer(m,display);else display()}
 
 function status(message){$('mapStatus').textContent=message}
 function layer(provider){
@@ -174,7 +187,7 @@ function project(lat,lon,z=zoom){let n=256*2**z,phi=clamp(lat,-85.05112878,85.05
 function unproject(x,y,z=zoom){let n=256*2**z;return [Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI,((x/n*360)%360+360)%360-180]}
 function dims(){return [host.clientWidth,host.clientHeight]}
 function tileUrl(z,x,y){return 'https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png'}
-function paintPins(){let [w,h]=dims(),[cx,cy]=project(...center);pins.replaceChildren();const entries=current.filter(c=>!selected||c.id===selected).flatMap(c=>mapSites(c).filter(pinAllowed).map(l=>({c,l})));const groups=new Map();for(const {c,l} of entries){let [x,y]=project(l.lat,l.lon);const world=256*2**zoom;x=cx+((x-cx+world/2)%world+world)%world-world/2;x=x-cx+w/2;y=y-cy+h/2;if(x< -45||x>w+45||y< -45||y>h+45)continue;let key=zoom<12?Math.round(x/44)+','+Math.round(y/44):Math.round(x)+','+Math.round(y);if(!groups.has(key))groups.set(key,[]);groups.get(key).push({c,l,x,y});}for(const a of groups.values()){const b=document.createElement('button');b.type='button';b.style.left=a[0].x+'px';b.style.top=a[0].y+'px';b.style.setProperty('--brandborder',palette[markerCategory(a[0].c)][0]);b.classList.toggle('reference',a.every(v=>!precisePin(v.l)));let singleBrand=a.every(v=>v.c.id===a[0].c.id);b.classList.toggle('brandpin',singleBrand);b.classList.toggle('multipin',!singleBrand);b.innerHTML=singleBrand?brandHTML(a[0].c)+(a.length>1?`<span class="pin-count">${a.length}</span>`:''):`<span>${a.length}</span>`;b.title=a.map(v=>v.c.name+' — '+v.l.name+' — '+v.l.address+(precisePin(v.l)?'':' (approximate)')).join('\n');b.setAttribute('aria-label',b.title);b.onclick=e=>{e.stopPropagation();if(a.length===1){selectLocation(a[0].c,a[0].l);return}if(singleBrand){selectCompany(a[0].c.id);return}const distinct=new Set(a.map(v=>v.l.lat+','+v.l.lon)).size;if(distinct>1&&zoom<12){fitBounds(a.map(v=>[v.l.lat,v.l.lon]),{padding:[80,80],maxZoom:Math.min(12,zoom+3)});return}const detail=$('detail');detail.hidden=false;detail.innerHTML='<button class="close" aria-label="Close">×</button><h2>Locations in this area</h2>'+a.map((v,i)=>`<div class="site"><button class="cluster-company" data-cluster="${i}"><span class="mono">${brandHTML(v.c)}</span><span><strong>${esc(v.c.name)}</strong><span class="muted">${esc(v.l.name)}</span></span></button><div class="muted">${esc(v.l.address)}</div></div>`).join('');detail.querySelector('.close').onclick=()=>{detail.hidden=true};detail.querySelectorAll('[data-cluster]').forEach(el=>el.onclick=()=>{const v=a[Number(el.dataset.cluster)];selectLocation(v.c,v.l)});};pins.append(b)}}
+function paintPins(){let [w,h]=dims(),[cx,cy]=project(...center);pins.replaceChildren();const entries=current.filter(c=>markerSelectionMode||!selected||c.id===selected).flatMap(c=>(markerSelectionMode?sitesOf(c):mapSites(c)).filter(pinAllowed).map(l=>({c,l})));const groups=new Map();for(const {c,l} of entries){let [x,y]=project(l.lat,l.lon);const world=256*2**zoom;x=cx+((x-cx+world/2)%world+world)%world-world/2;x=x-cx+w/2;y=y-cy+h/2;if(x< -45||x>w+45||y< -45||y>h+45)continue;let key=zoom<12?Math.round(x/44)+','+Math.round(y/44):Math.round(x)+','+Math.round(y);if(!groups.has(key))groups.set(key,[]);groups.get(key).push({c,l,x,y});}for(const a of groups.values()){const b=document.createElement('button');b.type='button';b.style.left=a[0].x+'px';b.style.top=a[0].y+'px';b.style.setProperty('--brandborder',palette[markerCategory(a[0].c)][0]);b.classList.toggle('reference',a.every(v=>!precisePin(v.l)));let singleBrand=a.every(v=>v.c.id===a[0].c.id);b.classList.toggle('brandpin',singleBrand);b.classList.toggle('multipin',!singleBrand);b.classList.toggle('active-company-marker',a.some(v=>markerKey(v.c,v.l)===activeMarkerRecord));b.innerHTML=singleBrand?brandHTML(a[0].c)+(a.length>1?`<span class="pin-count">${a.length}</span>`:''):`<span>${a.length}</span>`;b.title=a.map(v=>v.c.name+' — '+v.l.name+' — '+v.l.address+(precisePin(v.l)?'':' (approximate)')).join('\n');b.setAttribute('aria-label',b.title);b.onclick=e=>{e.stopPropagation();if(a.length===1){openMapCompany(a[0].c,a[0].l);return}if(singleBrand){openMapCompany(a[0].c,null);return}const distinct=new Set(a.map(v=>v.l.lat+','+v.l.lon)).size;if(distinct>1&&zoom<12){fitBounds(a.map(v=>[v.l.lat,v.l.lon]),{padding:[80,80],maxZoom:Math.min(12,zoom+3)});return}const detail=$('detail');detail.hidden=false;detail.innerHTML='<button class="close" aria-label="Close">×</button><h2>Locations in this area</h2>'+a.map((v,i)=>`<div class="site"><button class="cluster-company" data-cluster="${i}"><span class="mono">${brandHTML(v.c)}</span><span><strong>${esc(v.c.name)}</strong><span class="muted">${esc(v.l.name)}</span></span></button><div class="muted">${esc(v.l.address)}</div></div>`).join('');detail.querySelector('.close').onclick=()=>{detail.hidden=true};detail.querySelectorAll('[data-cluster]').forEach(el=>el.onclick=()=>{const v=a[Number(el.dataset.cluster)];openMapCompany(v.c,v.l)});};pins.append(b)}}
 function drawOverview(){
  const [w,h]=dims();if(!w||!h)return;overview.setAttribute('viewBox',`0 0 ${w} ${h}`);const [cx,cy]=project(...center);
  const xy=p=>{const [x,y]=project(p[1],p[0]);return `${(x-cx+w/2).toFixed(1)},${(y-cy+h/2).toFixed(1)}`};
@@ -211,26 +224,46 @@ function initMap(){
 }
 
 function selectCompany(id){
+  markerSelectionMode=false;activeMarkerRecord=null;
   galleryReturn=galleryMode?{mode:galleryMode,query:$('gallerySearch').value}:null;closeGallery();selected=id;
   renderMap();
   const c=companies.find(x=>x.id===id);
   if(c)focusCompany(c);
 }
-function selectLocation(c,l){
-  galleryReturn=null;closeGallery();if(selected!==c.id){selected=c.id;renderMap()}
-  focusLocation(c,l);
+function highlightCompanyLocation(c,l){
+ const detail=$('detail');
+ detail.querySelectorAll('.site.is-active').forEach(el=>el.classList.remove('is-active'));
+ if(!l)return;
+ const i=c.sites.indexOf(l);if(i<0)return;
+ const card=detail.querySelector('[data-location="'+i+'"]');
+ if(card){
+   const group=card.closest('details');if(group)group.open=true;
+   card.classList.add('is-active');
+   const bounds=detail.getBoundingClientRect(),item=card.getBoundingClientRect();
+   if(item.top<bounds.top||item.bottom>bounds.bottom)detail.scrollTop+=item.top-bounds.top-16;
+ }
 }
+function openMapCompany(c,l){
+ if(!c)return;
+ galleryReturn=null;closeGallery();markerSelectionMode=true;selected=c.id;
+ activeMarkerRecord=l?markerKey(c,l):null;
+ if(map&&!map.native&&map.closePopup)map.closePopup();
+ // Open the panel directly; do not clear markers or change the map zoom.
+ showDetail(c);
+ const detail=$('detail');detail.scrollTop=0;
+ highlightCompanyLocation(c,l);
+ const list=$('list');
+ list.querySelectorAll('[data-company]').forEach(b=>{const active=Number(b.dataset.company)===c.id;b.classList.toggle('selected',active);if(active)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});
+ const activeRow=list.querySelector('[data-company="'+c.id+'"]');
+ if(activeRow){const a=activeRow.getBoundingClientRect(),b=list.getBoundingClientRect();if(a.top<b.top||a.bottom>b.bottom)list.scrollTop+=a.top-b.top-8;}
+ if(map&&map.native){map.paintPins()}else{markerByRecord.forEach((m,key)=>{const el=m.getElement();if(el)el.classList.toggle('active-company-marker',key===activeMarkerRecord)})}
+}
+function selectLocation(c,l){openMapCompany(c,l)}
 function focusLocation(c,l){
-  if(map&&pinAllowed(l)){focusPoint(l,precisePin(l)?16:8);showMarkerPopup(c,l)}
-  const detail=$('detail');
-  detail.querySelector('.is-active')?.classList.remove('is-active');
-  const card=detail.querySelector('[data-location="'+c.sites.indexOf(l)+'"]');
-  if(card){
-    const group=card.closest('details');if(group)group.open=true;
-    card.classList.add('is-active');
-    const bounds=detail.getBoundingClientRect(), item=card.getBoundingClientRect();
-    if(item.top<bounds.top||item.bottom>bounds.bottom)detail.scrollTop+=item.top-bounds.top-16;
-  }
+ if(!l)return;
+ activeMarkerRecord=markerKey(c,l);
+ if(map&&pinAllowed(l)){focusPoint(l,precisePin(l)?16:8);showMarkerPopup(c,l)}
+ highlightCompanyLocation(c,l);
 }
 
 function showDetail(c){
